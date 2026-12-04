@@ -1,0 +1,47 @@
+# ============================================================
+#  Fresher Job Bot - settings
+#  Edit this file on GitHub (pencil icon -> Commit changes).
+#  The next run uses the new values. You don't need to touch the code.
+# ============================================================
+
+# Job titles to search for. Add or remove lines as you like.
+designations:
+  - Python Developer
+  - Software Engineer
+  - Backend Developer
+
+# How many NEW jobs to send to Telegram each day (spread across all designations)
+jobs_per_day: 10
+
+# Sites to search. Options: linkedin, indeed, naukri, google, glassdoor
+sites:
+  - linkedin
+  - indeed
+  - naukri
+
+# Where to search
+location: India
+country: India              # used by Indeed / Glassdoor
+
+# Only jobs posted in the last N hours (48 = last 2 days)
+hours_old: 48
+
+# Fresher filters
+add_fresher_keyword: true   # searches "Python Developer fresher" instead of "Python Developer"
+max_experience_years: 1     # Naukri only: skip jobs that need more than this many years
+exclude_title_words:        # skip jobs whose title contains any of these words
+  - senior
+  - sr.
+  - sr
+  - lead
+  - manager
+  - principal
+  - architect
+  - head
+  - staff
+  - "5+"
+  - "3+"
+
+# How many results to fetch from each site for each designation before filtering.
+# Higher = more choice but slower. 20-30 is a good value.
+fetch_per_site: 25
