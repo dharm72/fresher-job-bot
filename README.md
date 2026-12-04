@@ -26,7 +26,7 @@ Repo → **Settings → Secrets and variables → Actions → New repository sec
 
 ### 4. Test it
 Repo → **Actions** → *Daily Fresher Job Bot* → **Run workflow**.
-The jobs should arrive in Telegram within 2–5 minutes. After that it runs every day at about **8:47 AM IST** on its own.
+The jobs should arrive in Telegram within 2–5 minutes. After that it runs every day at **11:00 AM IST** on its own.
 
 ## Changing what it searches
 Edit **`config.yaml`** on GitHub (open it → ✏️ → **Commit changes**):

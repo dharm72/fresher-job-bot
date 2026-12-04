@@ -2,9 +2,9 @@ name: Daily Fresher Job Bot
 
 on:
   schedule:
-    # GitHub uses UTC time. 3:17 UTC = 8:47 AM India time.
+    # GitHub uses UTC time. 5:30 UTC = 11:00 AM India time.
     # To change the time: IST minus 5:30 = UTC. e.g. 7:00 PM IST -> "30 13 * * *"
-    - cron: "17 3 * * *"
+    - cron: "30 5 * * *"
   workflow_dispatch:        # adds a "Run workflow" button to run it now
 
 permissions:
