@@ -43,8 +43,10 @@ def load_config() -> dict:
     cfg.setdefault("designations", ["Software Engineer"])
     cfg.setdefault("jobs_per_day", 10)
     cfg.setdefault("sites", ["linkedin", "indeed", "naukri"])
-    cfg.setdefault("location", "India")
     cfg.setdefault("country", "India")
+    # accept either "locations: [..]" or the older single "location: X"
+    locs = cfg.get("locations") or cfg.get("location") or cfg["country"]
+    cfg["locations"] = [locs] if isinstance(locs, str) else list(locs)
     cfg.setdefault("hours_old", 48)
     cfg.setdefault("add_fresher_keyword", True)
     cfg.setdefault("max_experience_years", 1)
@@ -99,27 +101,40 @@ def min_experience(value) -> float | None:
 
 
 # ---------------------------------------------------------------- scraping
-def search(designation: str, cfg: dict) -> pd.DataFrame:
+def search_one(designation: str, location: str, cfg: dict) -> list:
     term = f"{designation} fresher" if cfg["add_fresher_keyword"] else designation
+    remote = location.strip().lower() in ("remote", "work from home", "wfh")
+    where = cfg["country"] if remote else location
+    google_term = (f"{term} remote work from home jobs in {cfg['country']} since yesterday" if remote
+                   else f"{term} jobs in {location} since yesterday")
     frames = []
     for site in cfg["sites"]:  # one site at a time so a blocked site doesn't stop the rest
         try:
             df = scrape_jobs(
                 site_name=[site],
-                search_term=term,
-                google_search_term=f"{term} jobs in {cfg['location']} since yesterday",
-                location=cfg["location"],
+                search_term=f"{term} remote" if (remote and site == "naukri") else term,
+                google_search_term=google_term,
+                location=where,
+                is_remote=remote,
                 results_wanted=int(cfg["fetch_per_site"]),
                 hours_old=int(cfg["hours_old"]),
                 country_indeed=cfg["country"],
                 verbose=0,
             )
-            print(f"  {site:<10} {len(df):>3} results for '{term}'")
+            print(f"  {site:<10} {len(df):>3} results  '{term}' @ {location}")
             if not df.empty:
                 df["designation"] = designation
                 frames.append(df)
         except Exception as e:  # noqa: BLE001
-            print(f"  {site:<10} failed: {e}")
+            print(f"  {site:<10} failed ({location}): {str(e)[:150]}")
+        time.sleep(2)  # be gentle, avoids getting blocked
+    return frames
+
+
+def search(designation: str, cfg: dict) -> pd.DataFrame:
+    frames = []
+    for loc in cfg["locations"]:
+        frames += search_one(designation, str(loc), cfg)
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
@@ -176,8 +191,9 @@ def format_job(i: int, row) -> str:
     if company:
         lines.append(f"🏢 {e(company)}")
     loc = val(row, "location")
-    if loc:
-        lines.append(f"📍 {e(loc)}")
+    is_remote = val(row, "is_remote").lower() == "true"
+    if loc or is_remote:
+        lines.append(f"📍 {e(loc)}" + ("  🏠 Remote" if is_remote else ""))
     exp = val(row, "experience_range")
     if exp:
         lines.append(f"🎓 {e(exp)}")
@@ -212,7 +228,8 @@ def main() -> int:
     sent_list = load_sent()
     sent = set(sent_list)
     today = datetime.now(IST).strftime("%d %b %Y")
-    print(f"Config: {cfg['designations']} | sites={cfg['sites']} | jobs_per_day={cfg['jobs_per_day']}")
+    print(f"Config: {cfg['designations']} | {cfg['locations']} | sites={cfg['sites']} | "
+          f"jobs_per_day={cfg['jobs_per_day']}")
 
     all_jobs = [search(d, cfg) for d in cfg["designations"]]
     all_jobs = [d for d in all_jobs if not d.empty]
@@ -229,7 +246,8 @@ def main() -> int:
         return 0
 
     send(f"💼 <b>{len(picked)} fresher jobs for you</b> — {today}\n"
-         f"<i>{html.escape(', '.join(cfg['designations']))}</i>")
+         f"<i>{html.escape(', '.join(cfg['designations']))}</i>\n"
+         f"📍 {html.escape(' + '.join(map(str, cfg['locations'])))}")
     for i, (_, row) in enumerate(picked.iterrows(), start=1):
         send(format_job(i, row))
         sent_list.append(row["job_url"])

@@ -1,6 +1,6 @@
 # 💼 Fresher Job Bot
 
-Every morning it finds new **fresher** job openings on LinkedIn, Indeed and Naukri and sends the links to your **Telegram**.
+Every morning it finds new **fresher** job openings on LinkedIn, Naukri, Indeed, Google Jobs and Glassdoor and sends the links to your **Telegram**.
 It runs on GitHub Actions for free, so your laptop can stay off.
 
 ## One-time setup (about 10 minutes)
@@ -33,11 +33,11 @@ Edit **`config.yaml`** on GitHub (open it → ✏️ → **Commit changes**):
 
 ```yaml
 designations:          # job titles
-  - Python Developer
-  - Data Analyst
+  - UI UX Designer
+  - Product Designer
 jobs_per_day: 10       # how many jobs per day
-sites: [linkedin, indeed, naukri]   # also: google, glassdoor
-location: India        # or Surat, Ahmedabad, Bangalore...
+sites: [linkedin, naukri, indeed, google, glassdoor]
+locations: [Surat, Remote]   # any city, or Remote
 hours_old: 48
 ```
 
