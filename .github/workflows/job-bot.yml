@@ -40,5 +40,11 @@ jobs:
           git config user.name  "job-bot"
           git config user.email "job-bot@users.noreply.github.com"
           git add sent_jobs.json
-          git diff --cached --quiet || git commit -m "Update sent jobs $(date -u +%F)"
-          git push
+          git diff --cached --quiet && exit 0
+          git commit -m "Update sent jobs $(date -u +%F)"
+          # if config.yaml was edited during the run, merge it in first, then push (3 tries)
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin main && git push && exit 0
+            sleep 5
+          done
+          exit 1

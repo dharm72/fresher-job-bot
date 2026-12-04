@@ -13,14 +13,12 @@ designations:
 # How many NEW jobs to send to Telegram each day (spread across all designations)
 jobs_per_day: 10
 
-# Sites to search. Options: linkedin, naukri, indeed, google, glassdoor
-#   google = Google Jobs. It also collects jobs from many smaller sites
-#            (company career pages, Instahyre, Foundit, Cutshort...).
+# Sites to search. Options: linkedin, naukri, indeed, glassdoor
+#   (google also exists but returns nothing from GitHub's servers, so it's off)
 sites:
   - linkedin
   - naukri
   - indeed
-  - google
   - glassdoor
 
 # Where to search. Write "Remote" for work-from-home jobs.
