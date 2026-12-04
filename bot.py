@@ -101,40 +101,80 @@ def min_experience(value) -> float | None:
 
 
 # ---------------------------------------------------------------- scraping
-def search_one(designation: str, location: str, cfg: dict) -> list:
-    term = f"{designation} fresher" if cfg["add_fresher_keyword"] else designation
-    remote = location.strip().lower() in ("remote", "work from home", "wfh")
-    where = cfg["country"] if remote else location
+LINKEDIN_GAP = 10     # seconds between LinkedIn searches
+LINKEDIN_RETRY = 45   # seconds to wait before retrying a blocked LinkedIn search
+
+
+def is_remote_loc(location: str) -> bool:
+    return location.strip().lower() in ("remote", "work from home", "wfh")
+
+
+def fetch(site: str, term: str, location: str, cfg: dict, results: int) -> pd.DataFrame:
+    remote = is_remote_loc(location)
     google_term = (f"{term} remote work from home jobs in {cfg['country']} since yesterday" if remote
                    else f"{term} jobs in {location} since yesterday")
-    frames = []
-    for site in cfg["sites"]:  # one site at a time so a blocked site doesn't stop the rest
-        try:
-            df = scrape_jobs(
-                site_name=[site],
-                search_term=f"{term} remote" if (remote and site == "naukri") else term,
-                google_search_term=google_term,
-                location=where,
-                is_remote=remote,
-                results_wanted=int(cfg["fetch_per_site"]),
-                hours_old=int(cfg["hours_old"]),
-                country_indeed=cfg["country"],
-                verbose=0,
-            )
-            print(f"  {site:<10} {len(df):>3} results  '{term}' @ {location}")
-            if not df.empty:
-                df["designation"] = designation
-                frames.append(df)
-        except Exception as e:  # noqa: BLE001
-            print(f"  {site:<10} failed ({location}): {str(e)[:150]}")
-        time.sleep(2)  # be gentle, avoids getting blocked
-    return frames
+    try:
+        df = scrape_jobs(
+            site_name=[site],
+            search_term=f"{term} remote" if (remote and site == "naukri") else term,
+            google_search_term=google_term,
+            location=cfg["country"] if remote else location,
+            is_remote=remote,
+            results_wanted=results,
+            hours_old=int(cfg["hours_old"]),
+            country_indeed=cfg["country"],
+            verbose=0,
+        )
+    except Exception as e:  # noqa: BLE001
+        print(f"  {site:<10} failed ({location}): {str(e)[:150]}")
+        return pd.DataFrame()
+    print(f"  {site:<10} {len(df):>3} results  '{term}' @ {location}")
+    return df
 
 
-def search(designation: str, cfg: dict) -> pd.DataFrame:
+def guess_designation(title: str, designations: list) -> str:
+    """LinkedIn searches all titles at once - tag each job with the closest one."""
+    t = re.sub(r"[^a-z ]", " ", str(title).lower())
+    best, score = designations[0], 0
+    for d in designations:
+        words = d.lower().split()
+        s = sum(w in t.split() for w in words) / len(words)
+        if s > score:
+            best, score = d, s
+    return best
+
+
+def linkedin_search(location: str, cfg: dict) -> pd.DataFrame:
+    """ONE LinkedIn search per location covering every designation, with a retry if blocked."""
+    titles = " OR ".join(f'"{d}"' for d in cfg["designations"])
+    term = f"({titles}) fresher" if cfg["add_fresher_keyword"] else titles
+    results = min(int(cfg["fetch_per_site"]) * len(cfg["designations"]), 60)
+    df = fetch("linkedin", term, location, cfg, results)
+    if df.empty:  # usually a 429 block - wait and try once more
+        print(f"  linkedin   waiting {LINKEDIN_RETRY}s and retrying...")
+        time.sleep(LINKEDIN_RETRY)
+        df = fetch("linkedin", term, location, cfg, results)
+    time.sleep(LINKEDIN_GAP)
+    if not df.empty:
+        df["designation"] = df["title"].map(lambda t: guess_designation(t, cfg["designations"]))
+    return df
+
+
+def collect(cfg: dict) -> pd.DataFrame:
     frames = []
-    for loc in cfg["locations"]:
-        frames += search_one(designation, str(loc), cfg)
+    for loc in map(str, cfg["locations"]):
+        for site in cfg["sites"]:  # one site at a time so a blocked site doesn't stop the rest
+            if site == "linkedin":
+                frames.append(linkedin_search(loc, cfg))
+                continue
+            for d in cfg["designations"]:
+                term = f"{d} fresher" if cfg["add_fresher_keyword"] else d
+                df = fetch(site, term, loc, cfg, int(cfg["fetch_per_site"]))
+                if not df.empty:
+                    df["designation"] = d
+                    frames.append(df)
+                time.sleep(2)
+    frames = [f for f in frames if not f.empty]
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
@@ -231,9 +271,7 @@ def main() -> int:
     print(f"Config: {cfg['designations']} | {cfg['locations']} | sites={cfg['sites']} | "
           f"jobs_per_day={cfg['jobs_per_day']}")
 
-    all_jobs = [search(d, cfg) for d in cfg["designations"]]
-    all_jobs = [d for d in all_jobs if not d.empty]
-    df = pd.concat(all_jobs, ignore_index=True) if all_jobs else pd.DataFrame()
+    df = collect(cfg)
     print(f"Fetched {len(df)} jobs in total")
 
     df = filter_jobs(df, cfg, sent)
